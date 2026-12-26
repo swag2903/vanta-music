@@ -1,2 +1,33 @@
-# vanta-music
-VANTA is an installable, ad-free music player with offline playback and synced lyrics.
+# VANTA Music
+
+VANTA is an installable music player for Android and iPhone browsers. It includes three original instrumental demos and supports ad-free offline listening for imported audio and downloaded demo tracks.
+
+## Open VANTA
+
+[Launch the web app](https://swag2903.github.io/vanta-music/) or use **Code → Download ZIP** to download the source.
+
+## Run locally
+
+Extract the archive and run the following command from the folder containing this README.
+
+```sh
+python3 -m http.server 8000
+```
+
+Open [http://localhost:8000](http://localhost:8000). Use the page once online before testing the offline app. Select **Import music** to add an audio file. Include a matching `.lrc` file in the same import, or choose **Add lyrics** from a track's menu. Go to **Offline → Auto-save new releases** to download future additions to the VANTA catalog while the app is open and online. The audio and lyric files stay in this browser's storage. Use the same browser profile to access your library after a reload.
+
+## Publish to GitHub Pages
+
+Commit the contents of this folder at the root of a public repository. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Once GitHub publishes the Pages URL, open it in Chrome on Android or Safari on iPhone to add VANTA to the home screen.
+
+## Commercial catalog and lyrics
+
+This build ships with the original demo catalog. The commercial catalog and automatic lyrics require separately authorized provider access.
+
+| Feature | Candidate | Production prerequisites |
+| --- | --- | --- |
+| Bollywood and English releases | [MassiveMusic](https://docs.massivemusic.com/docs/building-a-streaming-service) | Confirm India and other intended territories, the relevant labels, full on-demand ad-free rights, release delivery and timing, subscriber access, and an approved playback integration. |
+| Offline catalog playback | [MassiveMusic offline playback](https://docs.massivemusic.com/reference/stream-to-subscriber-offline-hls) | Confirm that the target browsers and devices are supported, or agree on a native SDK. Confirm offline rights, device registration, expiry and playback reporting requirements. |
+| Automatic synced lyrics | [Musixmatch track subtitles](https://www.postman.com/musixmatch-dev/musixmatch-apis/request/j136ay9/track-subtitle-get) | Obtain partner access for the intended territories, match the exact recording by ISRC, and confirm attribution, display, and any offline lyric-storage permissions. |
+
+GitHub Pages hosts the static frontend. A licensed service needs a separate authenticated backend for provider credentials and entitlements. Keep credentials in the backend secret store. Use the provider's authorized player and offline mechanism for its catalog. Publish only application code and assets cleared for distribution.

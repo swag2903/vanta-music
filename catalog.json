@@ -1,0 +1,5 @@
+[
+  {"id":"afterlight","title":"Afterlight","artist":"VANTA Originals","genre":"Synthwave","audio":"afterlight.mp3","art":"afterlight.webp","duration":36,"kind":"Instrumental","released":"2026-12-26"},
+  {"id":"glass","title":"Glass Orbit","artist":"VANTA Originals","genre":"Downtempo","audio":"glass.mp3","art":"glass.webp","duration":30,"kind":"Instrumental","released":"2026-12-26"},
+  {"id":"gravity","title":"Zero Gravity","artist":"VANTA Originals","genre":"Drum & Bass","audio":"gravity.mp3","art":"gravity.webp","duration":31,"kind":"Instrumental","released":"2026-12-26"}
+]
