@@ -1,7 +1,7 @@
-const SHELL = 'vanta-shell-4';
+const SHELL = 'vanta-shell-5';
 const root = self.registration.scope;
 const files = [
-  './', 'index.html', 'style.css', 'app.js', 'catalog.json', 'manifest.webmanifest',
+  './', 'index.html', 'style.css?v=4', 'app.js?v=4', 'catalog.json', 'manifest.webmanifest',
   'icon.svg', 'icon-192.png', 'icon-512.png',
   'ember-city.webp', 'blue-hour.webp', 'prism-run.webp', 'afterlight.webp', 'glass.webp', 'gravity.webp', 'local.webp'
 ];
@@ -19,7 +19,7 @@ self.addEventListener('activate', event => {
 async function networkFirst(request, fallback) {
   const cache = await caches.open(SHELL);
   try {
-    const response = await fetch(request);
+    const response = await fetch(request,{cache:'no-cache'});
     if (response.ok && new URL(response.url).origin === self.location.origin) {
       await cache.put(fallback, response.clone()).catch(() => {});
       return response;
