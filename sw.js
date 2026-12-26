@@ -1,4 +1,4 @@
-const SHELL = 'vanta-shell-3';
+const SHELL = 'vanta-shell-4';
 const root = self.registration.scope;
 const files = [
   './', 'index.html', 'style.css', 'app.js', 'catalog.json', 'manifest.webmanifest',

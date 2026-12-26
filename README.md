@@ -20,6 +20,10 @@ Open [http://localhost:8000](http://localhost:8000). Use the page once online be
 
 Commit the contents of this folder at the root of a public repository. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Once GitHub publishes the Pages URL, open it in Chrome on Android or Safari on iPhone to add VANTA to the home screen.
 
+## Search on YouTube
+
+Type a song or artist in **Search** and select **Search on YouTube** to open the results on YouTube. Your query is shared with YouTube only when you open that link. YouTube audio is played on YouTube.
+
 ## Playback controls
 
 Open a track menu to add it to the end of your queue or choose **Play next**. The **Up Next** tab lets you remove individual tracks or clear the manually added queue. Tap the clock in the player or **Now playing** to stop playback after 5, 15, 30, 45, or 60 minutes, or at the end of the track. Open **Lyrics** for line-by-line LRC timing. Tap a lyric line to seek to its timestamp.

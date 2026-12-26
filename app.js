@@ -148,7 +148,15 @@ function library() {
     '</section>' + (saved.length ? '<section><div class="section-head"><h2>Liked Songs</h2></div>' + list(saved.slice(0,5)) + '</section>' : '');
 }
 function results() {
-  const query = state.needle.toLowerCase().trim();
+  const input = state.needle.trim();
+  const youtube = $('#youtube-search');
+  youtube.hidden = !input;
+  if (input) {
+    const destination = new URL('https://www.youtube.com/results');
+    destination.searchParams.set('search_query',input);
+    youtube.href = destination.href;
+  } else youtube.removeAttribute('href');
+  const query = input.toLowerCase();
   const items = all().filter(track => [track.title,artist(track),track.genre].some(field => String(field || '').toLowerCase().includes(query)));
   $('#search-results').innerHTML = items.length ? list(items) : empty('No matching tracks.');
 }
@@ -156,7 +164,9 @@ function renderContent() {
   const choices = state.view === 'offline' ? [...records.values()].filter(record => record.blob).map(record => byId(record.id) || record) : all().filter(track => liked.has(track.id));
   const group = playlists.find(item => item.id === state.filter);
   if (state.view === 'search') {
-    if (!$('#query')) content.innerHTML = viewTitle('Search') + '<label class="search-field">' + icon('search') + '<input id="query" type="search" aria-label="Search tracks, artists or genres" placeholder="Tracks, artists or genres" autocomplete="off"></label><div id="search-results"></div>';
+    if (!$('#query')) content.innerHTML = viewTitle('Search') + '<label class="search-field">' + icon('search') + '<input id="query" type="search" aria-label="Search tracks, artists or genres" placeholder="Tracks, artists or genres" autocomplete="off" maxlength="200"></label>' +
+      '<a id="youtube-search" class="quiet-button youtube-search" target="_blank" rel="noopener noreferrer" hidden>' + icon('search') +
+      'Search on YouTube</a><div id="search-results"></div>';
     if ($('#query').value !== state.needle) $('#query').value = state.needle;
     results();
   } else if (state.view === 'library') content.innerHTML = library();
