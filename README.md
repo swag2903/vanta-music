@@ -20,6 +20,10 @@ Open [http://localhost:8000](http://localhost:8000). Use the page once online be
 
 Commit the contents of this folder at the root of a public repository. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Once GitHub publishes the Pages URL, open it in Chrome on Android or Safari on iPhone to add VANTA to the home screen.
 
+## Privacy
+
+The app has no account form, analytics SDK, or ads. Imported audio, lyric files, playlists, and likes stay in this browser's storage. The public site requests its own app files and catalog. VANTA uses a Content Security Policy to restrict scripts, styles, media, and app requests to the sources it needs. GitHub Pages hosts the site and handles ordinary web requests.
+
 ## Commercial catalog and lyrics
 
 This build ships with the original demo catalog. The commercial catalog and automatic lyrics require separately authorized provider access.

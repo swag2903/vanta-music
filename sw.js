@@ -1,4 +1,4 @@
-const SHELL = 'vanta-shell-1';
+const SHELL = 'vanta-shell-2';
 const root = self.registration.scope;
 const files = [
   './', 'index.html', 'style.css', 'app.js', 'catalog.json', 'manifest.webmanifest',
@@ -33,7 +33,11 @@ self.addEventListener('fetch', event => {
   const {request} = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, new URL('./', root).href));
+    const path = new URL(request.url).pathname;
+    const home = new URL('./',root);
+    if (path === home.pathname || path === new URL('index.html',root).pathname) {
+      event.respondWith(networkFirst(request,home.href));
+    }
   } else if (paths.has(request.url)) {
     event.respondWith(networkFirst(request, request.url));
   }

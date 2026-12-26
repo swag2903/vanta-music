@@ -73,14 +73,24 @@ async function storeRecord(record) {
   await dbRequest('readwrite', store => store.put(record));
   records.set(record.id, record);
 }
+function catalogAsset(path, extensions) {
+  if (typeof path !== 'string' || !path.trim()) return false;
+  try {
+    const scope = new URL('./',location.href);
+    const url = new URL(path,scope);
+    return url.origin === scope.origin && url.pathname.startsWith(scope.pathname) &&
+      !url.search && !url.hash && extensions.test(url.pathname);
+  } catch { return false; }
+}
 async function loadCatalog() {
   try {
     const response = await fetch('catalog.json', {cache:'no-cache', signal:AbortSignal.timeout(6500)});
     if (!response.ok) return false;
     const entries = await response.json();
     if (!Array.isArray(entries)) return false;
-    catalog = entries.filter(track => [track.id,track.title,track.audio,track.art].every(value => typeof value === 'string' && value.length) &&
-      !track.id.startsWith('local-') && [track.audio,track.art].every(path => !path.startsWith('//') && new URL(path, document.baseURI).origin === location.origin) &&
+    catalog = entries.filter(track => track && [track.id,track.title,track.audio,track.art].every(value => typeof value === 'string' && value.length) &&
+      !track.id.startsWith('local-') && catalogAsset(track.audio,/\.(mp3|m4a|aac|ogg|opus|wav|flac|webm)$/i) &&
+      catalogAsset(track.art,/\.(avif|gif|jpe?g|png|webp)$/i) &&
       (!track.released || new Date(track.released + 'T00:00:00+05:30') <= new Date()))
       .sort((first, second) => String(second.released || '').localeCompare(String(first.released || '')));
     return true;
