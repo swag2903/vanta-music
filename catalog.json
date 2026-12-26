@@ -1,5 +1,68 @@
 [
-  {"id":"afterlight","title":"Afterlight","artist":"VANTA Originals","genre":"Synthwave","audio":"afterlight.mp3","art":"afterlight.webp","duration":36,"kind":"Instrumental","released":"2026-12-26"},
-  {"id":"glass","title":"Glass Orbit","artist":"VANTA Originals","genre":"Downtempo","audio":"glass.mp3","art":"glass.webp","duration":30,"kind":"Instrumental","released":"2026-12-26"},
-  {"id":"gravity","title":"Zero Gravity","artist":"VANTA Originals","genre":"Drum & Bass","audio":"gravity.mp3","art":"gravity.webp","duration":31,"kind":"Instrumental","released":"2026-12-26"}
+  {
+    "id": "ember-city",
+    "title": "Ember City",
+    "genre": "Indo Electronic",
+    "artist": "VANTA Originals",
+    "audio": "ember-city.mp3",
+    "art": "ember-city.webp",
+    "duration": 45,
+    "kind": "Instrumental",
+    "released": "2026-12-26"
+  },
+  {
+    "id": "blue-hour",
+    "title": "Blue Hour",
+    "genre": "Lo-fi",
+    "artist": "VANTA Originals",
+    "audio": "blue-hour.mp3",
+    "art": "blue-hour.webp",
+    "duration": 42,
+    "kind": "Instrumental",
+    "released": "2026-12-26"
+  },
+  {
+    "id": "prism-run",
+    "title": "Prism Run",
+    "genre": "Melodic House",
+    "artist": "VANTA Originals",
+    "audio": "prism-run.mp3",
+    "art": "prism-run.webp",
+    "duration": 46,
+    "kind": "Instrumental",
+    "released": "2026-12-26"
+  },
+  {
+    "id": "afterlight",
+    "title": "Afterlight",
+    "artist": "VANTA Originals",
+    "genre": "Synthwave",
+    "audio": "afterlight.mp3",
+    "art": "afterlight.webp",
+    "duration": 36,
+    "kind": "Instrumental",
+    "released": "2026-12-26"
+  },
+  {
+    "id": "glass",
+    "title": "Glass Orbit",
+    "artist": "VANTA Originals",
+    "genre": "Downtempo",
+    "audio": "glass.mp3",
+    "art": "glass.webp",
+    "duration": 30,
+    "kind": "Instrumental",
+    "released": "2026-12-26"
+  },
+  {
+    "id": "gravity",
+    "title": "Zero Gravity",
+    "artist": "VANTA Originals",
+    "genre": "Drum & Bass",
+    "audio": "gravity.mp3",
+    "art": "gravity.webp",
+    "duration": 31,
+    "kind": "Instrumental",
+    "released": "2026-12-26"
+  }
 ]

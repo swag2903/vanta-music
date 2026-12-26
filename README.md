@@ -1,6 +1,6 @@
 # VANTA Music
 
-VANTA is an installable music player for Android and iPhone browsers. It includes three original instrumental demos and supports ad-free offline listening for imported audio and downloaded demo tracks.
+VANTA is an installable music player for Android and iPhone browsers. It includes six original instrumental demos and supports ad-free offline listening for imported audio and downloaded demo tracks.
 
 ## Open VANTA
 
@@ -19,6 +19,10 @@ Open [http://localhost:8000](http://localhost:8000). Use the page once online be
 ## Publish to GitHub Pages
 
 Commit the contents of this folder at the root of a public repository. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Once GitHub publishes the Pages URL, open it in Chrome on Android or Safari on iPhone to add VANTA to the home screen.
+
+## Playback controls
+
+Open a track menu to add it to the end of your queue or choose **Play next**. The **Up Next** tab lets you remove individual tracks or clear the manually added queue. Tap the clock in the player or **Now playing** to stop playback after 5, 15, 30, 45, or 60 minutes, or at the end of the track. Open **Lyrics** for line-by-line LRC timing. Tap a lyric line to seek to its timestamp.
 
 ## Privacy
 

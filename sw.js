@@ -1,9 +1,9 @@
-const SHELL = 'vanta-shell-2';
+const SHELL = 'vanta-shell-3';
 const root = self.registration.scope;
 const files = [
   './', 'index.html', 'style.css', 'app.js', 'catalog.json', 'manifest.webmanifest',
   'icon.svg', 'icon-192.png', 'icon-512.png',
-  'afterlight.webp', 'glass.webp', 'gravity.webp', 'local.webp'
+  'ember-city.webp', 'blue-hour.webp', 'prism-run.webp', 'afterlight.webp', 'glass.webp', 'gravity.webp', 'local.webp'
 ];
 const paths = new Set(files.map(file => new URL(file, root).href));
 

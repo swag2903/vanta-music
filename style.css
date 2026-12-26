@@ -11,3 +11,11 @@ dialog{max-height:90dvh;width:min(calc(100% - 24px),420px);border:1px solid #514
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
 .autosave-note{margin-top:9px;font-size:13px;line-height:1.45}
+
+.panel-controls{display:flex;align-items:center;gap:4px}
+.queue-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0 5px}
+.queue-heading h3{font-size:13px;color:var(--muted);font-weight:650}
+.panel-list .manual-row{grid-template-columns:minmax(0,1fr) auto auto}
+.panel-list .manual-row .icon-button{width:28px}
+.sleep-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.sleep-options button{justify-content:center}

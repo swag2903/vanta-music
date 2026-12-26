@@ -12,6 +12,11 @@ const pending = new Set();
 let catalog = [];
 let liked = new Set(pref('liked', []));
 let playlists = pref('playlists', []);
+let manualQueue = pref('manual-queue',[]);
+if (!Array.isArray(manualQueue)) manualQueue = [];
+let sleepTimer = pref('sleep-timer',null);
+let sleepTimeout;
+let sleepTicker;
 let database;
 let objectUrl;
 let requestNumber = 0;
@@ -97,14 +102,16 @@ async function loadCatalog() {
   } catch { return false; }
 }
 
-function trackRow(track, compact = false) {
+function trackRow(track, compact = false, removable = false) {
   const selected = track.id === state.current;
   const title = (isPlaying(track.id) ? 'Pause ' : 'Play ') + track.title;
-  return '<div class="track-row' + (selected?' current':'') + '"><button class="track-button" data-act="track"' + trackAttr(track) + attr('aria-label',title) + '>' +
+  return '<div class="track-row' + (selected?' current':'') + (removable?' manual-row':'') + '"><button class="track-button" data-act="' +
+    (compact?'queue-play':'track') + '"' + trackAttr(track) + attr('aria-label',title) + '>' +
     art(track) + '<span class="track-text"><strong>' + safe(track.title) + '</strong><small>' + safe(artist(track)) + '</small></span></button>' +
     (compact ? '' : button('like','heart',liked.has(track.id)?'Unlike track':'Like track',track,liked.has(track.id))) +
     '<span class="track-time">' + (track.duration ? clock(track.duration) : '—') + '</span>' +
-    (compact ? '' : button('menu','more','More options for ' + track.title,track)) + '</div>';
+    (removable ? button('queue-remove','close','Remove ' + track.title + ' from queue',track) :
+      compact ? '' : button('menu','more','More options for ' + track.title,track)) + '</div>';
 }
 function trackCard(track) {
   return '<button class="card" data-act="track"' + trackAttr(track) + attr('aria-label',(isPlaying(track.id)?'Pause ':'Play ') + track.title) +
@@ -174,30 +181,42 @@ function renderContent() {
 }
 function renderPanel() {
   const track = now();
+  const lyricScroll = panel.dataset.track === state.current ? panel.querySelector('.lyrics')?.scrollTop : 0;
+  panel.dataset.track = state.current || '';
   panel.classList.toggle('open', state.panelOpen);
   panel.inert = compactMedia.matches && !state.panelOpen;
+  const close = button('hide-panel','close','Close playback panel').replace('icon-button','icon-button panel-only-close');
+  const panelControls = '<div class="panel-controls">' + button('sleep','clock','Sleep timer',null,Boolean(sleepTimer)) + close + '</div>';
+  const heading = '<div class="panel-top"><h2>Now playing</h2>' + panelControls + '</div>';
   if (!track) {
-    panel.innerHTML = '<div class="panel-top"><h2>Now playing</h2></div>' + empty('Choose a track to start listening.');
+    panel.innerHTML = heading + empty('Choose a track to start listening.');
     return;
   }
-  const close = button('hide-panel','close','Close playback panel').replace('icon-button','icon-button panel-only-close');
   const tab = name => '<button data-act="' + name + '" aria-pressed="' + (state.tab === name) + '" class="' + (state.tab === name?'active':'') +
     '">' + (name === 'queue'?'Up Next':'Lyrics') + '</button>';
-  const queue = queued().slice(0,10).map(id => trackRow(byId(id),true)).join('');
+  const queuedManually = manualQueue.map(byId).filter(Boolean);
+  const automatic = upcomingTracks().filter(id => !manualQueue.includes(id)).slice(0,10);
+  const queue = (queuedManually.length ?
+    '<div class="queue-heading"><h3>Added to queue</h3><button class="text-button" data-act="queue-clear">Clear added</button></div><div class="list panel-list">' +
+      queuedManually.map(item => trackRow(item,true,true)).join('') + '</div>' : '') +
+    (automatic.length ? '<div class="queue-heading"><h3>From your library</h3></div><div class="list panel-list">' +
+      automatic.map(id => trackRow(byId(id),true)).join('') + '</div>' : '');
+
   const lines = records.get(track.id)?.lyrics || track.lyrics || [];
   const lyrics = lines.length ? '<div class="lyrics">' + lines.map((line,index) => line.time === null ?
     '<p class="lyric-line">' + safe(line.text) + '</p>' :
     '<button class="lyric-line" data-act="lyric-jump"' + attr('data-time',line.time) + attr('data-line',index) + '>' + safe(line.text) + '</button>').join('') + '</div>' :
-    empty(track.kind === 'Instrumental' ? 'This track is instrumental.' : 'Add an LRC file for synced lyrics or a TXT file for plain lyrics.');
-  panel.innerHTML = '<div class="panel-top"><h2>Now playing</h2>' + close + '</div>' + art(track,'panel-art') +
+    empty(track.kind === 'Instrumental' ? 'This track is instrumental.' : 'Add an LRC file to highlight each line as the song plays. You can also add a plain TXT file.');
+  panel.innerHTML = heading + art(track,'panel-art') +
     '<h3 class="panel-name">' + safe(track.title) + '</h3><p class="panel-artist">' + safe(artist(track)) +
     '</p><div class="panel-tabs">' + tab('queue') + tab('lyrics') + '</div>' +
-    (state.tab === 'queue' ? '<div class="list panel-list">' + (queue || empty('No upcoming tracks.')) + '</div>' : lyrics) +
+    (state.tab === 'queue' ? queue || empty('No upcoming tracks.') : lyrics) +
     '<div class="panel-actions">' + (state.tab === 'lyrics' ? '<button class="quiet-button" data-act="attach"' + trackAttr(track) + '>' + icon('upload') + 'Add lyrics</button>' :
     button('like','heart',liked.has(track.id)?'Unlike track':'Like track',track,liked.has(track.id)) +
     button(track.local?'menu':'download',isReady(track.id)?'check':'down',track.local?'Imported track options':isReady(track.id)?'Remove offline copy':'Save offline',track,isReady(track.id))) + '</div>';
+  if (lyricScroll) panel.querySelector('.lyrics')?.scrollTo({top:lyricScroll});
   lastLyric = -1;
-  updateLyrics();
+  updateLyrics(false);
 }
 function renderPlayer() {
   const track = now();
@@ -219,6 +238,9 @@ function renderPlayer() {
   repeat.title = 'Repeat: ' + state.repeat;
   repeat.textContent = '';
   repeat.innerHTML = icon('repeat') + (state.repeat === 'one' ? '<sup>1</sup>' : '');
+  const sleep = $('.player-tools [data-act=sleep]');
+  sleep.classList.toggle('active',Boolean(sleepTimer));
+  sleep.setAttribute('aria-pressed',String(Boolean(sleepTimer)));
   const mute = $('[data-act=mute]');
   mute.setAttribute('aria-pressed', String(audio.muted));
   mute.classList.toggle('active', audio.muted);
@@ -239,12 +261,28 @@ function go(view, id) {
   if (changed) window.scrollTo(0,0);
   if (view === 'search') $('#query').focus();
 }
-function queued() {
+function upcomingTracks() {
   const valid = state.queue.filter(id => byId(id));
   const currentIndex = valid.indexOf(state.current);
   const upcoming = valid.slice(currentIndex + 1);
   if (state.repeat === 'all') upcoming.push(...valid.slice(0,currentIndex));
   return upcoming;
+}
+function queued() {
+  return [...new Set([...manualQueue.filter(id => byId(id)),...upcomingTracks()])];
+}
+function setManualQueue(ids) {
+  manualQueue = ids;
+  savePref('manual-queue',ids);
+}
+function playQueued(track) {
+  if (!track) return;
+  if (manualQueue.includes(track.id)) {
+    setManualQueue(manualQueue.filter(id => id !== track.id));
+    const automatic = upcomingTracks().filter(id => id !== track.id);
+    state.queue = [state.current,track.id,...automatic].filter(Boolean);
+  }
+  playTrack(track);
 }
 function contextTracks(track) {
   const group = playlists.find(item => item.id === state.filter);
@@ -321,7 +359,7 @@ function next(automatic = false) {
   }
   const candidates = queued();
   const id = navigator.onLine ? candidates[0] : candidates.find(isReady);
-  if (id) playTrack(byId(id));
+  if (id) playQueued(byId(id));
   else if (!automatic) {
     const first = state.repeat === 'all' && state.queue.length === 1 ? now() : null;
     if (first && (navigator.onLine || isReady(first.id))) { audio.currentTime = 0; playTrack(first); }
@@ -337,7 +375,7 @@ function previous() {
   const id = navigator.onLine ? ids[0] : ids.find(isReady);
   if (id) playTrack(byId(id)); else seek(0);
 }
-function updateLyrics() {
+function updateLyrics(center = true) {
   if (state.tab !== 'lyrics' || panel.inert) return;
   let active = -1;
   for (const line of panel.querySelectorAll('[data-line]')) {
@@ -345,17 +383,23 @@ function updateLyrics() {
     else break;
   }
   if (active === lastLyric) return;
-  panel.querySelector('.lyric-line.active')?.classList.remove('active');
+  const previousLine = panel.querySelector('.lyric-line.active');
+  previousLine?.classList.remove('active');
+  previousLine?.removeAttribute('aria-current');
   const line = panel.querySelector('[data-line="' + active + '"]');
   if (line) {
     line.classList.add('active');
+    line.setAttribute('aria-current','true');
     const parent = line.parentElement;
     const relative = line.getBoundingClientRect().top - parent.getBoundingClientRect().top;
-    if (relative < 0 || relative + line.offsetHeight > parent.clientHeight) parent.scrollTop += relative - parent.clientHeight / 3;
+    if (center || relative < 0 || relative + line.offsetHeight > parent.clientHeight) {
+      parent.scrollTop += relative - parent.clientHeight / 2 + line.offsetHeight / 2;
+    }
   }
   lastLyric = active;
 }
 function updateTime() {
+  checkSleepTimer();
   const currentMedia = Boolean(state.current && state.current === audio.dataset.id);
   const duration = currentMedia && Number.isFinite(audio.duration) ? audio.duration : now()?.duration || 0;
   const elapsed = currentMedia ? audio.currentTime : 0;
@@ -474,10 +518,52 @@ function showDialog(title, body) {
   if (!dialog.open) dialog.showModal();
 }
 const menuItem = (action, symbol, label, track) => '<button class="menu-action" data-act="' + action + '"' + (track ? trackAttr(track):'') + '>' + icon(symbol) + safe(label) + '</button>';
+function sleepLabel() {
+  if (!sleepTimer) return 'Timer off';
+  if (sleepTimer.mode === 'track') return 'Stops at the end of the track';
+  return 'Pauses in ' + clock(Math.ceil((sleepTimer.ends-Date.now())/1000));
+}
+function updateSleepLabel() {
+  const status = $('#sleep-status');
+  if (status) status.textContent = sleepLabel();
+}
+function showSleepTimer() {
+  const options = [5,15,30,45,60,'track'];
+  showDialog('Sleep timer','<p id="sleep-status">' + safe(sleepLabel()) + '</p><div class="sleep-options">' +
+    options.map(value => '<button class="quiet-button" data-act="sleep-set"' + attr('data-minutes',value) +
+      (value === 'track' && !now()?' disabled':'') + '>' + (value === 'track'?'End of track':value + ' min') + '</button>').join('') +
+    '</div>' + (sleepTimer ? menuItem('sleep-cancel','close','Turn off timer') : ''));
+}
+function setSleepTimer(timer) {
+  clearTimeout(sleepTimeout);
+  clearInterval(sleepTicker);
+  sleepTimer = timer;
+  savePref('sleep-timer',timer);
+  if (timer?.mode === 'time') {
+    sleepTimeout = setTimeout(checkSleepTimer,Math.max(0,timer.ends-Date.now()));
+    sleepTicker = setInterval(updateSleepLabel,1000);
+  }
+  renderPlayer();
+  renderPanel();
+  updateSleepLabel();
+}
+function finishSleepTimer() {
+  requestNumber++;
+  playbackLoading = false;
+  audio.pause();
+  setSleepTimer(null);
+  notice('Sleep timer finished. Playback paused.');
+}
+function checkSleepTimer() {
+  if (sleepTimer?.mode !== 'time' || Date.now() < sleepTimer.ends) return false;
+  finishSleepTimer();
+  return true;
+}
 function trackMenu(track) {
   const group = state.view === 'playlist' ? playlists.find(item => item.id === state.filter) : null;
   showDialog(track.title,
-    menuItem('queue-add','queue','Play next',track) +
+    menuItem('queue-next','queue','Play next',track) +
+    menuItem('queue-add','plus','Add to queue',track) +
     menuItem('like','heart',liked.has(track.id)?'Unlike track':'Like track',track) +
     (track.local?'':menuItem('download',isReady(track.id)?'check':'down',isReady(track.id)?'Remove offline copy':'Save offline',track)) +
     menuItem('attach','lyrics','Add lyrics',track) +
@@ -501,6 +587,7 @@ async function removeImport(track) {
     await dbRequest('readwrite',store => store.delete(track.id));
     records.delete(track.id);
     state.queue = state.queue.filter(id => id !== track.id);
+    setManualQueue(manualQueue.filter(id => id !== track.id));
     liked.delete(track.id);
     savePref('liked',[...liked]);
     playlists = playlists.map(group => ({...group,ids:group.ids.filter(id => id !== track.id)}));
@@ -586,6 +673,15 @@ document.addEventListener('click', async event => {
     }
     case 'import': $('#audio-input').click(); break;
     case 'queue': openPanel('queue'); break;
+    case 'sleep': showSleepTimer(); break;
+    case 'sleep-set': {
+      const option = node.dataset.minutes;
+      if (option === 'track' && !now()) break;
+      setSleepTimer(option === 'track' ? {mode:'track'} : {mode:'time',ends:Date.now()+Number(option)*60000});
+      notice(option === 'track'?'Playback will stop when the track ends.':'Sleep timer set for ' + option + ' minutes.');
+      break;
+    }
+    case 'sleep-cancel': setSleepTimer(null); notice('Sleep timer off.'); break;
     case 'lyrics': openPanel('lyrics'); break;
     case 'now':
       if (compactMedia.matches) openPanel(state.tab); else panel.scrollTo({top:0,behavior:'smooth'});
@@ -595,13 +691,24 @@ document.addEventListener('click', async event => {
       renderPanel();
       $('#track-info').focus();
       break;
-    case 'queue-add':
+    case 'queue-next':
+    case 'queue-add': {
       if (!track || track.id === state.current) { notice('This is the current track.'); break; }
-      state.queue = state.queue.filter(id => id !== track.id);
-      state.queue.splice(state.queue.indexOf(state.current)+1,0,track.id);
-      notice('Added to play next.');
+      if (action === 'queue-add' && manualQueue.includes(track.id)) { notice('Already in your queue.'); break; }
+      const remaining = manualQueue.filter(id => id !== track.id);
+      setManualQueue(action === 'queue-next' ? [track.id,...remaining] : [...remaining,track.id]);
+      notice(action === 'queue-next' ? 'Added to play next.' : 'Added to queue.');
       renderPanel();
       break;
+    }
+    case 'queue-play':
+      if (track?.id === state.current) togglePlay(track); else playQueued(track);
+      break;
+    case 'queue-remove':
+      setManualQueue(manualQueue.filter(id => id !== track?.id));
+      renderPanel();
+      break;
+    case 'queue-clear': setManualQueue([]); renderPanel(); break;
     case 'menu': if (track) trackMenu(track); break;
     case 'attach':
       if (!track) break;
@@ -726,7 +833,11 @@ for (const name of ['play','pause']) {
     if (!playbackLoading) render();
   });
 }
-audio.addEventListener('ended',() => { next(true); render(); });
+audio.addEventListener('ended',() => {
+  if (sleepTimer?.mode === 'track') finishSleepTimer();
+  else if (!checkSleepTimer()) next(true);
+  render();
+});
 audio.addEventListener('error',() => {
   if (!playbackLoading && audio.getAttribute('src')) notice('Playback stopped because the audio file could not be read.');
 });
@@ -780,6 +891,8 @@ function connection() {
 window.addEventListener('online',connection);
 window.addEventListener('online',refreshIfChanged);
 document.addEventListener('visibilitychange',refreshIfChanged);
+document.addEventListener('visibilitychange',checkSleepTimer);
+window.addEventListener('pageshow',checkSleepTimer);
 window.addEventListener('offline',connection);
 compactMedia.addEventListener('change',renderPanel);
 window.addEventListener('beforeinstallprompt',event => { event.preventDefault(); installEvent = event; });
@@ -795,6 +908,7 @@ async function init() {
   await Promise.all([loadCatalog(),loadLocal()]);
   state.current = byId(pref('current',null))?.id || all()[0]?.id || null;
   state.queue = all().map(track => track.id);
+  setSleepTimer(sleepTimer?.mode === 'time' && sleepTimer.ends <= Date.now() ? null : sleepTimer);
   render();
   saveNewReleases();
   setInterval(refreshIfChanged,60000);
