@@ -20,7 +20,7 @@ dialog{max-height:90dvh;width:min(calc(100% - 24px),420px);border:1px solid #514
 .sleep-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 .sleep-options button{justify-content:center}
 
-.youtube-search{margin-bottom:14px;text-decoration:none}
+.credit-link{color:var(--accent)}
 
 .podcast-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.podcast-controls .quiet-button{min-height:34px;padding:5px 9px}
 .sleep-options [aria-pressed=true]{border-color:var(--accent);color:var(--accent)}

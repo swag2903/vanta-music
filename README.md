@@ -24,9 +24,17 @@ Commit the contents of this folder at the root of a public repository. In **Sett
 
 Open **Library → Podcasts → Import episodes** and select audio files. They are stored locally for offline listening. VANTA remembers your listening position, and **Now playing** has a speed control and skip buttons. VANTA inserts no ads. Any ads already recorded into an episode stay in the audio.
 
-## Search on YouTube
+## Free Music
 
-Type a song or artist in **Search** and select **Search on YouTube** to open the results on YouTube. Your query is shared with YouTube only when you open that link. YouTube audio is played on YouTube.
+The **Free Music** section contains full public-domain recordings. VANTA serves them directly, and **Save offline** stores them in your browser. The tracks were re-encoded as MP3 for smaller downloads and use VANTA's own artwork.
+
+| Track | Artist | License source |
+| --- | --- | --- |
+| Bollywood Groove | Kevin MacLeod | [FreePD recording mirrored by Uncommon Ear](https://uncommonear.com/t/fp-84484067f2/bollywood-groove-by-kevin-macleod) |
+| Lovebug | Zane Little | [Free Music Archive](https://freemusicarchive.org/music/zane-little/-2/lovebug/) |
+| Got a Feeling | Zane Little | [Free Music Archive](https://freemusicarchive.org/music/zane-little/-2/got-a-feeling/) |
+
+The recordings are released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). VANTA's copies came from the [SoundSafari CC0 archive](https://github.com/SoundSafari/CC0-1.0-Music) and were checked against the track-specific credits above.
 
 ## Playback controls
 
@@ -38,7 +46,7 @@ The app has no account form, analytics SDK, or ads. Imported audio, lyric files,
 
 ## Commercial catalog and lyrics
 
-This build ships with the original demo catalog. The commercial catalog and automatic lyrics require separately authorized provider access.
+This build ships with original demos and a selected public-domain collection. The commercial catalog and automatic lyrics require separately authorized provider access.
 
 | Feature | Candidate | Production prerequisites |
 | --- | --- | --- |

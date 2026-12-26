@@ -1,7 +1,7 @@
-const SHELL = 'vanta-shell-6';
+const SHELL = 'vanta-shell-7';
 const root = self.registration.scope;
 const files = [
-  './', 'index.html', 'style.css?v=5', 'app.js?v=5', 'catalog.json', 'manifest.webmanifest',
+  './', 'index.html', 'style.css?v=6', 'app.js?v=6', 'catalog.json', 'manifest.webmanifest',
   'icon.svg', 'icon-192.png', 'icon-512.png',
   'ember-city.webp', 'blue-hour.webp', 'prism-run.webp', 'afterlight.webp', 'glass.webp', 'gravity.webp', 'local.webp'
 ];

@@ -64,5 +64,41 @@
     "duration": 31,
     "kind": "Instrumental",
     "released": "2026-12-26"
+  },
+  {
+    "id": "cc0-bollywood-groove",
+    "title": "Bollywood Groove",
+    "artist": "Kevin MacLeod",
+    "genre": "Bollywood-style instrumental",
+    "kind": "Instrumental",
+    "audio": "cc0-bollywood-groove.mp3",
+    "art": "ember-city.webp",
+    "duration": 150,
+    "license": "CC0 1.0",
+    "source": "https://uncommonear.com/t/fp-84484067f2/bollywood-groove-by-kevin-macleod"
+  },
+  {
+    "id": "cc0-lovebug",
+    "title": "Lovebug",
+    "artist": "Zane Little",
+    "genre": "English indie pop",
+    "kind": "Song",
+    "audio": "cc0-lovebug.mp3",
+    "art": "blue-hour.webp",
+    "duration": 173,
+    "license": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/zane-little/-2/lovebug/"
+  },
+  {
+    "id": "cc0-got-a-feeling",
+    "title": "Got a Feeling",
+    "artist": "Zane Little",
+    "genre": "English synth-pop",
+    "kind": "Song",
+    "audio": "cc0-got-a-feeling.mp3",
+    "art": "prism-run.webp",
+    "duration": 200,
+    "license": "CC0 1.0",
+    "source": "https://freemusicarchive.org/music/zane-little/-2/got-a-feeling/"
   }
 ]

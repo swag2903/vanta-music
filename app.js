@@ -49,6 +49,7 @@ const byId = id => all().find(track => track.id === id) || records.get(id);
 const now = () => byId(state.current);
 const art = (track, className = '') => '<img class="' + className + '" src="' + safe(track?.art || localArt) + '" alt="">';
 const isPodcast = track => track?.kind === 'Podcast';
+const isOpenTrack = track => track.license === 'CC0 1.0';
 const artist = track => isPodcast(track) ? 'Podcast' : (track.artist || 'Local files');
 const podcastPosition = id => Number(podcastPositions.get(id)) || 0;
 const trackDetail = track => isPodcast(track) && podcastPosition(track.id) > 0 ?
@@ -151,16 +152,20 @@ function empty(copy, label, action) {
 }
 function list(items) { return '<div class="list">' + items.map(track => trackRow(track)).join('') + '</div>'; }
 function home() {
-  const featured = catalog[0];
+  const featured = catalog.find(track => !isOpenTrack(track));
   const music = all().filter(track => !isPodcast(track));
+  const openTracks = catalog.filter(isOpenTrack);
+  const releases = catalog.filter(track => !isOpenTrack(track));
   return (featured ? '<div class="hero">' + art(featured) + '<div class="hero-marker">' + icon('brand') + 'Featured track</div><h1>' +
     safe(featured.title) + '</h1><p>' + safe(artist(featured)) + ' · ' + safe(featured.genre) + '</p><div class="hero-actions"><button class="primary" data-act="track"' +
     trackAttr(featured) + '>' + icon(isPlaying(featured.id)?'pause':'play') + (isPlaying(featured.id)?'Pause':'Play track') + '</button>' +
     button('download',isReady(featured.id)?'check':'down',isReady(featured.id)?'Remove offline copy':'Save offline',featured,isReady(featured.id)) + '</div></div>' :
     viewTitle('Discover','Explore the catalog or import music from your device.')) +
     '<section><div class="section-head"><h2>New Releases</h2><button class="text-button" data-act="refresh">Refresh</button></div>' +
-    (catalog.length ? '<div class="cards">' + catalog.slice(0,6).map(trackCard).join('') + '</div>' : empty('The catalog is unavailable. You can still play tracks saved on this device.')) +
-    '</section><section><div class="section-head"><h2>All Tracks</h2><button class="text-button" data-view="search">Browse</button></div>' +
+    (releases.length ? '<div class="cards">' + releases.slice(0,6).map(trackCard).join('') + '</div>' : empty('The catalog is unavailable. You can still play tracks saved on this device.')) +
+    '</section>' + (openTracks.length ? '<section><div class="section-head"><h2>Free Music</h2><button class="text-button" data-view="free">See all</button></div><div class="cards">' +
+    openTracks.slice(0,3).map(trackCard).join('') + '</div></section>' : '') +
+    '<section><div class="section-head"><h2>All Tracks</h2><button class="text-button" data-view="search">Browse</button></div>' +
     (music.length ? list(music.slice(0,8)) : empty('Import music to start listening.','Import music','import')) + '</section>';
 }
 function library() {
@@ -181,16 +186,13 @@ function podcastLibrary() {
     'Import episodes</button></div><section>' +
     (episodes.length ? list(episodes) : empty('Choose audio files to add your first episodes.')) + '</section>';
 }
+function freeMusic() {
+  const tracks = all().filter(isOpenTrack);
+  return viewTitle('Free Music','Public-domain recordings. Listen here or save a track for offline playback.') +
+    '<section>' + (tracks.length ? list(tracks) : empty('Free Music is unavailable right now.')) + '</section>';
+}
 function results() {
-  const input = state.needle.trim();
-  const youtube = $('#youtube-search');
-  youtube.hidden = !input;
-  if (input) {
-    const destination = new URL('https://www.youtube.com/results');
-    destination.searchParams.set('search_query',input);
-    youtube.href = destination.href;
-  } else youtube.removeAttribute('href');
-  const query = input.toLowerCase();
+  const query = state.needle.trim().toLowerCase();
   const items = all().filter(track => [track.title,artist(track),track.genre].some(field => String(field || '').toLowerCase().includes(query)));
   $('#search-results').innerHTML = items.length ? list(items) : empty('No matching tracks.');
 }
@@ -198,13 +200,12 @@ function renderContent() {
   const choices = state.view === 'offline' ? [...records.values()].filter(record => record.blob).map(record => byId(record.id) || record) : all().filter(track => liked.has(track.id));
   const group = playlists.find(item => item.id === state.filter);
   if (state.view === 'search') {
-    if (!$('#query')) content.innerHTML = viewTitle('Search') + '<label class="search-field">' + icon('search') + '<input id="query" type="search" aria-label="Search tracks, artists or genres" placeholder="Tracks, artists or genres" autocomplete="off" maxlength="200"></label>' +
-      '<a id="youtube-search" class="quiet-button youtube-search" target="_blank" rel="noopener noreferrer" hidden>' + icon('search') +
-      'Search on YouTube</a><div id="search-results"></div>';
+    if (!$('#query')) content.innerHTML = viewTitle('Search') + '<label class="search-field">' + icon('search') + '<input id="query" type="search" aria-label="Search tracks, artists or genres" placeholder="Tracks, artists or genres" autocomplete="off" maxlength="200"></label><div id="search-results"></div>';
     if ($('#query').value !== state.needle) $('#query').value = state.needle;
     results();
   } else if (state.view === 'library') content.innerHTML = library();
   else if (state.view === 'podcasts') content.innerHTML = podcastLibrary();
+  else if (state.view === 'free') content.innerHTML = freeMusic();
   else if (state.view === 'favorites' || state.view === 'offline') {
     const offline = state.view === 'offline';
     const autoSave = pref('auto-save-releases',null);
@@ -219,7 +220,10 @@ function renderContent() {
       (items.length ? list(items) : empty('Open a track’s menu to add it to this playlist.')) + '</section>';
   } else content.innerHTML = home();
   $$('nav [data-view]').forEach(node => {
-    const active = node.dataset.view === state.view || (node.dataset.view === 'library' && ['favorites','playlist','podcasts'].includes(state.view) && node.closest('.mobile-nav'));
+    const mobile = node.closest('.mobile-nav');
+    const active = node.dataset.view === state.view || (mobile && (
+      (node.dataset.view === 'library' && ['favorites','playlist','podcasts'].includes(state.view)) ||
+      (node.dataset.view === 'home' && state.view === 'free')));
     node.classList.toggle('active',Boolean(active));
     if (active) node.setAttribute('aria-current','page'); else node.removeAttribute('aria-current');
   });
@@ -337,7 +341,8 @@ function contextTracks(track) {
   const group = playlists.find(item => item.id === state.filter);
   const items = state.view === 'playlist' && group ? group.ids.map(byId).filter(Boolean) :
     state.view === 'offline' ? [...records.values()].filter(record => record.blob) :
-    state.view === 'favorites' ? all().filter(item => liked.has(item.id)) : all();
+    state.view === 'favorites' ? all().filter(item => liked.has(item.id)) :
+    state.view === 'free' ? all().filter(isOpenTrack) : all();
   const ids = items.filter(item => isPodcast(item) === isPodcast(track)).map(item => item.id);
   return ids.includes(track.id) ? ids : [track.id,...ids];
 }
@@ -634,7 +639,11 @@ function checkSleepTimer() {
 }
 function trackMenu(track) {
   const group = state.view === 'playlist' ? playlists.find(item => item.id === state.filter) : null;
-  showDialog(track.title,
+  const credit = isOpenTrack(track) && typeof track.source === 'string' &&
+    /^https:\/\/(freemusicarchive\.org|uncommonear\.com)\//.test(track.source) ?
+    '<p>' + safe(artist(track)) + ' · <a class="credit-link" target="_blank" rel="noopener noreferrer"' +
+      attr('href',track.source) + '>CC0 1.0 source</a></p>' : '';
+  showDialog(track.title,credit +
     menuItem('queue-next','queue','Play next',track) +
     menuItem('queue-add','plus','Add to queue',track) +
     menuItem('like','heart',liked.has(track.id)?'Unlike track':'Like track',track) +
