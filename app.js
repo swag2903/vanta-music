@@ -22,6 +22,13 @@ let objectUrl;
 let requestNumber = 0;
 let playbackLoading = false;
 let importing = false;
+let podcastImport = false;
+const podcastRates = [0.75,1,1.25,1.5,1.75,2];
+let podcastRate = pref('podcast-rate',1);
+if (!podcastRates.includes(podcastRate)) podcastRate = 1;
+const podcastPositions = new Map(Object.entries(pref('podcast-positions',{})));
+let podcastRestoreId;
+let lastPodcastWrite = 0;
 let lyricsTarget;
 let installEvent;
 let toastTimer;
@@ -41,7 +48,11 @@ const all = () => [...catalog, ...[...records.values()].filter(record => record.
 const byId = id => all().find(track => track.id === id) || records.get(id);
 const now = () => byId(state.current);
 const art = (track, className = '') => '<img class="' + className + '" src="' + safe(track?.art || localArt) + '" alt="">';
-const artist = track => track.artist || 'Local files';
+const isPodcast = track => track?.kind === 'Podcast';
+const artist = track => isPodcast(track) ? 'Podcast' : (track.artist || 'Local files');
+const podcastPosition = id => Number(podcastPositions.get(id)) || 0;
+const trackDetail = track => isPodcast(track) && podcastPosition(track.id) > 0 ?
+  'Resume at ' + clock(podcastPosition(track.id)) : artist(track);
 const isReady = id => Boolean(records.get(id)?.blob);
 const isPlaying = id => id === state.current && !audio.paused;
 const compactMedia = matchMedia('(max-width: 960px)');
@@ -78,6 +89,20 @@ async function storeRecord(record) {
   await dbRequest('readwrite', store => store.put(record));
   records.set(record.id, record);
 }
+async function patchRecord(id, fields) {
+  let updated;
+  await dbRequest('readwrite',store => {
+    const request = store.get(id);
+    request.onsuccess = () => {
+      if (!request.result) return;
+      updated = {...request.result,...fields};
+      store.put(updated);
+    };
+    return request;
+  });
+  if (updated) records.set(id,updated);
+  return updated;
+}
 function catalogAsset(path, extensions) {
   if (typeof path !== 'string' || !path.trim()) return false;
   try {
@@ -107,7 +132,7 @@ function trackRow(track, compact = false, removable = false) {
   const title = (isPlaying(track.id) ? 'Pause ' : 'Play ') + track.title;
   return '<div class="track-row' + (selected?' current':'') + (removable?' manual-row':'') + '"><button class="track-button" data-act="' +
     (compact?'queue-play':'track') + '"' + trackAttr(track) + attr('aria-label',title) + '>' +
-    art(track) + '<span class="track-text"><strong>' + safe(track.title) + '</strong><small>' + safe(artist(track)) + '</small></span></button>' +
+    art(track) + '<span class="track-text"><strong>' + safe(track.title) + '</strong><small>' + safe(trackDetail(track)) + '</small></span></button>' +
     (compact ? '' : button('like','heart',liked.has(track.id)?'Unlike track':'Like track',track,liked.has(track.id))) +
     '<span class="track-time">' + (track.duration ? clock(track.duration) : '—') + '</span>' +
     (removable ? button('queue-remove','close','Remove ' + track.title + ' from queue',track) :
@@ -127,6 +152,7 @@ function empty(copy, label, action) {
 function list(items) { return '<div class="list">' + items.map(track => trackRow(track)).join('') + '</div>'; }
 function home() {
   const featured = catalog[0];
+  const music = all().filter(track => !isPodcast(track));
   return (featured ? '<div class="hero">' + art(featured) + '<div class="hero-marker">' + icon('brand') + 'Featured track</div><h1>' +
     safe(featured.title) + '</h1><p>' + safe(artist(featured)) + ' · ' + safe(featured.genre) + '</p><div class="hero-actions"><button class="primary" data-act="track"' +
     trackAttr(featured) + '>' + icon(isPlaying(featured.id)?'pause':'play') + (isPlaying(featured.id)?'Pause':'Play track') + '</button>' +
@@ -135,17 +161,25 @@ function home() {
     '<section><div class="section-head"><h2>New Releases</h2><button class="text-button" data-act="refresh">Refresh</button></div>' +
     (catalog.length ? '<div class="cards">' + catalog.slice(0,6).map(trackCard).join('') + '</div>' : empty('The catalog is unavailable. You can still play tracks saved on this device.')) +
     '</section><section><div class="section-head"><h2>All Tracks</h2><button class="text-button" data-view="search">Browse</button></div>' +
-    (all().length ? list(all().slice(0,8)) : empty('Import music to start listening.','Import music','import')) + '</section>';
+    (music.length ? list(music.slice(0,8)) : empty('Import music to start listening.','Import music','import')) + '</section>';
 }
 function library() {
-  const local = all().filter(track => track.local);
+  const local = all().filter(track => track.local && !isPodcast(track));
   const saved = all().filter(track => liked.has(track.id));
   const buttons = '<div class="view-actions"><button class="quiet-button" data-view="favorites">' + icon('heart') + 'Liked songs</button><button class="quiet-button" data-view="offline">' +
-    icon('down') + 'Offline</button><button class="quiet-button" data-act="new-list">' + icon('plus') + 'New playlist</button><button class="quiet-button" data-act="install">' + icon('down') + 'Install app</button></div>';
+    icon('down') + 'Offline</button><button class="quiet-button" data-view="podcasts">' + icon('podcast') +
+    'Podcasts</button><button class="quiet-button" data-act="new-list">' + icon('plus') + 'New playlist</button><button class="quiet-button" data-act="install">' + icon('down') + 'Install app</button></div>';
   const groups = playlists.map(group => '<button class="quiet-button" data-view="playlist"' + attr('data-id',group.id) + '>' + icon('note') + safe(group.name) + '</button>').join('');
   return viewTitle('My Library','Your music, playlists and likes on this device.') + buttons + (groups ? '<section><div class="section-head"><h2>Playlists</h2></div><div class="view-actions">' + groups + '</div></section>' : '') +
     '<section><div class="section-head"><h2>Imported Music</h2></div>' + (local.length ? list(local) : empty('Add audio files from your device. Imported tracks are available offline.','Import music','import')) +
     '</section>' + (saved.length ? '<section><div class="section-head"><h2>Liked Songs</h2></div>' + list(saved.slice(0,5)) + '</section>' : '');
+}
+function podcastLibrary() {
+  const episodes = all().filter(isPodcast);
+  return viewTitle('Podcasts','Imported episodes are stored on this device for offline playback.') +
+    '<div class="view-actions"><button class="quiet-button" data-act="import-podcast">' + icon('plus') +
+    'Import episodes</button></div><section>' +
+    (episodes.length ? list(episodes) : empty('Choose audio files to add your first episodes.')) + '</section>';
 }
 function results() {
   const input = state.needle.trim();
@@ -170,6 +204,7 @@ function renderContent() {
     if ($('#query').value !== state.needle) $('#query').value = state.needle;
     results();
   } else if (state.view === 'library') content.innerHTML = library();
+  else if (state.view === 'podcasts') content.innerHTML = podcastLibrary();
   else if (state.view === 'favorites' || state.view === 'offline') {
     const offline = state.view === 'offline';
     const autoSave = pref('auto-save-releases',null);
@@ -184,7 +219,7 @@ function renderContent() {
       (items.length ? list(items) : empty('Open a track’s menu to add it to this playlist.')) + '</section>';
   } else content.innerHTML = home();
   $$('nav [data-view]').forEach(node => {
-    const active = node.dataset.view === state.view || (node.dataset.view === 'library' && ['favorites','playlist'].includes(state.view) && node.closest('.mobile-nav'));
+    const active = node.dataset.view === state.view || (node.dataset.view === 'library' && ['favorites','playlist','podcasts'].includes(state.view) && node.closest('.mobile-nav'));
     node.classList.toggle('active',Boolean(active));
     if (active) node.setAttribute('aria-current','page'); else node.removeAttribute('aria-current');
   });
@@ -217,9 +252,13 @@ function renderPanel() {
     '<p class="lyric-line">' + safe(line.text) + '</p>' :
     '<button class="lyric-line" data-act="lyric-jump"' + attr('data-time',line.time) + attr('data-line',index) + '>' + safe(line.text) + '</button>').join('') + '</div>' :
     empty(track.kind === 'Instrumental' ? 'This track is instrumental.' : 'Add an LRC file to highlight each line as the song plays. You can also add a plain TXT file.');
+  const podcastControls = isPodcast(track) ?
+    '<div class="podcast-controls"><button class="quiet-button" data-act="podcast-back" aria-label="Back 15 seconds">−15s</button>' +
+    '<button class="quiet-button" data-act="podcast-speed" aria-label="Podcast speed">' + podcastRate + '×</button>' +
+    '<button class="quiet-button" data-act="podcast-forward" aria-label="Forward 30 seconds">+30s</button></div>' : '';
   panel.innerHTML = heading + art(track,'panel-art') +
     '<h3 class="panel-name">' + safe(track.title) + '</h3><p class="panel-artist">' + safe(artist(track)) +
-    '</p><div class="panel-tabs">' + tab('queue') + tab('lyrics') + '</div>' +
+    '</p>' + podcastControls + '<div class="panel-tabs">' + tab('queue') + tab('lyrics') + '</div>' +
     (state.tab === 'queue' ? queue || empty('No upcoming tracks.') : lyrics) +
     '<div class="panel-actions">' + (state.tab === 'lyrics' ? '<button class="quiet-button" data-act="attach"' + trackAttr(track) + '>' + icon('upload') + 'Add lyrics</button>' :
     button('like','heart',liked.has(track.id)?'Unlike track':'Like track',track,liked.has(track.id)) +
@@ -299,7 +338,7 @@ function contextTracks(track) {
   const items = state.view === 'playlist' && group ? group.ids.map(byId).filter(Boolean) :
     state.view === 'offline' ? [...records.values()].filter(record => record.blob) :
     state.view === 'favorites' ? all().filter(item => liked.has(item.id)) : all();
-  const ids = items.map(item => item.id);
+  const ids = items.filter(item => isPodcast(item) === isPodcast(track)).map(item => item.id);
   return ids.includes(track.id) ? ids : [track.id,...ids];
 }
 function shuffled(ids) {
@@ -310,8 +349,30 @@ function shuffled(ids) {
   }
   return list;
 }
+function rememberPodcast(force = false) {
+  const id = audio.dataset.id;
+  if (!isPodcast(byId(id)) || podcastRestoreId === id || !Number.isFinite(audio.duration)) return;
+  const current = Math.floor(audio.currentTime);
+  const seconds = audio.ended || current < 1 || audio.duration-audio.currentTime < 0.25 ? 0 : current;
+  if ((!force && Date.now()-lastPodcastWrite < 4000) || podcastPosition(id) === seconds) return;
+  if (seconds) podcastPositions.set(id,seconds); else podcastPositions.delete(id);
+  lastPodcastWrite = Date.now();
+  savePref('podcast-positions',Object.fromEntries(podcastPositions));
+}
+function applyPodcastRate(track) {
+  const rate = isPodcast(track) ? podcastRate : 1;
+  audio.defaultPlaybackRate = rate;
+  audio.playbackRate = rate;
+}
+function restorePodcastPosition() {
+  if (podcastRestoreId !== audio.dataset.id || !podcastRestoreId) return;
+  const seconds = podcastPosition(podcastRestoreId);
+  podcastRestoreId = undefined;
+  if (seconds > 0 && seconds < audio.duration-0.25) seek(seconds);
+}
 async function playTrack(track, resetQueue = false) {
   if (!track) return;
+  if (audio.dataset.id !== track.id) rememberPodcast(true);
   if (resetQueue) {
     const context = contextTracks(track);
     state.queue = state.shuffle ? [track.id,...shuffled(context.filter(id => id !== track.id))] : context;
@@ -334,6 +395,7 @@ async function playTrack(track, resetQueue = false) {
       notice('This audio file is unavailable on this device.');
       return;
     }
+    podcastRestoreId = isPodcast(track) ? track.id : undefined;
     audio.dataset.id = track.id;
     audio.src = objectUrl || track.audio;
   }
@@ -342,6 +404,7 @@ async function playTrack(track, resetQueue = false) {
       navigator.mediaSession.metadata = new MediaMetadata({title:track.title,artist:artist(track),artwork:[{src:new URL(track.art || localArt,document.baseURI).href}]});
     }
   } catch {}
+  applyPodcastRate(track);
   try {
     await audio.play();
   } catch (error) {
@@ -453,7 +516,7 @@ async function attachLyrics(track, file) {
 }
 const baseName = name => name.replace(/\.[^.]+$/,'');
 const audioPattern = /\.(mp3|m4a|aac|ogg|opus|wav|flac|aiff|webm)$/i;
-async function importFiles(files) {
+async function importFiles(files, podcast = false) {
   if (importing) { notice('An import is already running.'); return; }
   importing = true;
   let added = 0;
@@ -467,7 +530,7 @@ async function importFiles(files) {
       const duplicate = [...records.values()].find(item => item.local && item.filename === file.name && item.blob?.size === file.size && item.modified === file.lastModified);
       if (duplicate) continue;
       const mime = file.type || ({mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',aiff:'audio/aiff',webm:'audio/webm'})[file.name.split('.').pop().toLowerCase()];
-      const record = {id:'local-' + crypto.randomUUID(),title,artist:'Local files',art:localArt,local:true,filename:file.name,modified:file.lastModified,blob:file.type?file:new Blob([file],{type:mime})};
+      const record = {id:'local-' + crypto.randomUUID(),title,artist:'Local files',kind:podcast?'Podcast':undefined,art:localArt,local:true,filename:file.name,modified:file.lastModified,blob:file.type?file:new Blob([file],{type:mime})};
       try { await storeRecord(record); tracksByFilename.set(title.toLowerCase(),record); added++; } catch { failed++; }
     }
     for (const file of incoming.filter(item => /\.(lrc|txt)$/i.test(item.name))) {
@@ -480,9 +543,9 @@ async function importFiles(files) {
         state.current = [...records.values()].find(track => track.local)?.id || null;
         state.queue = all().map(track => track.id);
       }
-      go('library');
+      go(podcast?'podcasts':'library');
     }
-    notice((added || synced) ? added + ' tracks imported · ' + synced + ' lyric files added' + (failed?' · '+failed+' skipped':'') :
+    notice((added || synced) ? added + (podcast?' episodes imported':' tracks imported') + (synced?' · ' + synced + ' lyric files added':'') + (failed?' · '+failed+' skipped':'') :
       failed ? 'Import failed. Check available storage and match lyric filenames to tracks.' : 'No new supported audio files selected.');
   } finally { importing = false; }
 }
@@ -577,6 +640,7 @@ function trackMenu(track) {
     menuItem('like','heart',liked.has(track.id)?'Unlike track':'Like track',track) +
     (track.local?'':menuItem('download',isReady(track.id)?'check':'down',isReady(track.id)?'Remove offline copy':'Save offline',track)) +
     menuItem('attach','lyrics','Add lyrics',track) +
+    (track.local?menuItem('podcast-classify','podcast',isPodcast(track)?'Move to music':'Mark as podcast',track):'') +
     menuItem('add-list','plus','Add to playlist',track) +
     (group?menuItem('drop-list','close','Remove from this playlist',track):'') +
     (track.local?menuItem('remove-import','close','Remove imported track',track):''));
@@ -596,6 +660,7 @@ async function removeImport(track) {
   try {
     await dbRequest('readwrite',store => store.delete(track.id));
     records.delete(track.id);
+    if (podcastPositions.delete(track.id)) savePref('podcast-positions',Object.fromEntries(podcastPositions));
     state.queue = state.queue.filter(id => id !== track.id);
     setManualQueue(manualQueue.filter(id => id !== track.id));
     liked.delete(track.id);
@@ -647,7 +712,7 @@ document.addEventListener('click', async event => {
     case 'next': next(); break;
     case 'shuffle': {
       state.shuffle = !state.shuffle;
-      const ids = [...new Set([...state.queue,...all().map(item => item.id)])];
+      const ids = [...new Set(state.queue.length ? state.queue : now() ? contextTracks(now()) : [])];
       state.queue = state.shuffle ? [state.current,...shuffled(ids.filter(id => id !== state.current))].filter(Boolean) : ids;
       notice(state.shuffle?'Shuffle on.':'Shuffle off.');
       render();
@@ -681,7 +746,38 @@ document.addEventListener('click', async event => {
       renderContent();
       break;
     }
-    case 'import': $('#audio-input').click(); break;
+    case 'import':
+    case 'import-podcast':
+      podcastImport = action === 'import-podcast';
+      $('#audio-input').click();
+      break;
+    case 'podcast-classify': {
+      if (!track?.local) break;
+      try {
+        const podcast = !isPodcast(track);
+        if (!await patchRecord(track.id,{kind:podcast?'Podcast':undefined})) break;
+        if (audio.dataset.id === track.id) applyPodcastRate(byId(track.id));
+        go(podcast?'podcasts':'library');
+        notice(podcast?'Moved to Podcasts.':'Moved to Music.');
+      } catch { notice('Could not move this file.'); }
+      break;
+    }
+    case 'podcast-speed':
+      showDialog('Podcast speed','<div class="sleep-options">' + podcastRates.map(rate =>
+        '<button class="quiet-button" data-act="podcast-rate"' + attr('data-rate',rate) + attr('aria-pressed',rate===podcastRate) +
+        '>' + rate + '×</button>').join('') + '</div>');
+      break;
+    case 'podcast-rate':
+      if (!podcastRates.includes(Number(node.dataset.rate))) break;
+      podcastRate = Number(node.dataset.rate);
+      savePref('podcast-rate',podcastRate);
+      if (audio.dataset.id === state.current) applyPodcastRate(track);
+      renderPanel();
+      break;
+    case 'podcast-back':
+    case 'podcast-forward':
+      if (audio.dataset.id === state.current) seek(audio.currentTime + (action==='podcast-back'?-15:30));
+      break;
     case 'queue': openPanel('queue'); break;
     case 'sleep': showSleepTimer(); break;
     case 'sleep-set': {
@@ -801,7 +897,8 @@ document.addEventListener('keydown',event => {
 $('#audio-input').addEventListener('change',event => {
   const files = [...event.target.files];
   event.target.value = '';
-  if (files.length) importFiles(files);
+  if (files.length) importFiles(files,podcastImport);
+  podcastImport = false;
 });
 $('#lyrics-input').addEventListener('change',async event => {
   const file = event.target.files[0];
@@ -832,18 +929,25 @@ volume.addEventListener('input',event => {
   renderPlayer();
 });
 for (const name of ['timeupdate','durationchange','loadedmetadata','seeked']) audio.addEventListener(name,updateTime);
+audio.addEventListener('timeupdate',() => rememberPodcast());
+audio.addEventListener('seeked',() => rememberPodcast(true));
+window.addEventListener('pagehide',() => rememberPodcast(true));
+document.addEventListener('visibilitychange',() => { if (document.hidden) rememberPodcast(true); });
 audio.addEventListener('loadedmetadata',async () => {
+  restorePodcastPosition();
   const record = records.get(audio.dataset.id);
   if (!record?.local || record.duration || !Number.isFinite(audio.duration)) return;
-  try { await storeRecord({...record,duration:audio.duration}); renderContent(); } catch {}
+  try { await patchRecord(record.id,{duration:audio.duration}); renderContent(); } catch {}
 });
 for (const name of ['play','pause']) {
   audio.addEventListener(name,() => {
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = audio.paused?'paused':'playing';
+    if (name === 'pause') rememberPodcast(true);
     if (!playbackLoading) render();
   });
 }
 audio.addEventListener('ended',() => {
+  rememberPodcast(true);
   if (sleepTimer?.mode === 'track') finishSleepTimer();
   else if (!checkSleepTimer()) next(true);
   render();
@@ -888,7 +992,7 @@ async function refreshIfChanged() {
   const previous = JSON.stringify(catalog);
   if (await loadCatalog() && JSON.stringify(catalog) !== previous) {
     if (!now()) state.current = all()[0]?.id || null;
-    if (audio.paused) state.queue = all().map(track => track.id);
+    if (audio.paused && now()) state.queue = contextTracks(now());
     render();
   }
   saveNewReleases();
@@ -917,7 +1021,7 @@ async function init() {
   };
   await Promise.all([loadCatalog(),loadLocal()]);
   state.current = byId(pref('current',null))?.id || all()[0]?.id || null;
-  state.queue = all().map(track => track.id);
+  state.queue = now() ? contextTracks(now()) : [];
   setSleepTimer(sleepTimer?.mode === 'time' && sleepTimer.ends <= Date.now() ? null : sleepTimer);
   render();
   saveNewReleases();

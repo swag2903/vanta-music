@@ -20,6 +20,10 @@ Open [http://localhost:8000](http://localhost:8000). Use the page once online be
 
 Commit the contents of this folder at the root of a public repository. In **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/(root)**, and save. Once GitHub publishes the Pages URL, open it in Chrome on Android or Safari on iPhone to add VANTA to the home screen.
 
+## Podcasts
+
+Open **Library → Podcasts → Import episodes** and select audio files. They are stored locally for offline listening. VANTA remembers your listening position, and **Now playing** has a speed control and skip buttons. VANTA inserts no ads. Any ads already recorded into an episode stay in the audio.
+
 ## Search on YouTube
 
 Type a song or artist in **Search** and select **Search on YouTube** to open the results on YouTube. Your query is shared with YouTube only when you open that link. YouTube audio is played on YouTube.
@@ -38,7 +42,7 @@ This build ships with the original demo catalog. The commercial catalog and auto
 
 | Feature | Candidate | Production prerequisites |
 | --- | --- | --- |
-| Bollywood and English releases | [MassiveMusic](https://docs.massivemusic.com/docs/building-a-streaming-service) | Confirm India and other intended territories, the relevant labels, full on-demand ad-free rights, release delivery and timing, subscriber access, and an approved playback integration. |
+| Bollywood and English releases | [MassiveMusic](https://docs.massivemusic.com/docs/building-a-streaming-service) | Confirm India coverage, Bollywood labels such as T-Series, Saregama, Zee Music and Tips, English major and independent catalogs, release availability and timing, ad-free on-demand streaming and offline rights. Request pricing, sandbox access, and supported web and mobile platforms. |
 | Offline catalog playback | [MassiveMusic offline playback](https://docs.massivemusic.com/reference/stream-to-subscriber-offline-hls) | Confirm that the target browsers and devices are supported, or agree on a native SDK. Confirm offline rights, device registration, expiry and playback reporting requirements. |
 | Automatic synced lyrics | [Musixmatch track subtitles](https://www.postman.com/musixmatch-dev/musixmatch-apis/request/j136ay9/track-subtitle-get) | Obtain partner access for the intended territories, match the exact recording by ISRC, and confirm attribution, display, and any offline lyric-storage permissions. |
 
